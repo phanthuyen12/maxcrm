@@ -11,17 +11,46 @@ async function request<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const isFormData = options.body instanceof FormData;
-  const res = await fetch(`/api${path}`, {
-    ...options,
-    signal: options.signal ?? AbortSignal.timeout(5000),
-    headers: isFormData
-      ? options.headers
-      : { 'Content-Type': 'application/json', ...options.headers },
-    credentials: 'include',
-  });
+  const total = timeoutOf(options) ?? (isFormData ? 120000 : 20000);
+  let res: Response;
+  const startedAt = Date.now();
+  try {
+    res = await withTimeout(fetch(`/api${path}`, {
+      ...options,
+      signal: undefined,
+      headers: isFormData
+        ? options.headers
+        : { 'Content-Type': 'application/json', ...options.headers },
+      credentials: 'include',
+    }), total);
+    // 502/503 từ Next.js (`Failed to proxy … ECONNREFUSED`) khi API đang khởi động lại
+    // (deploy) — thử lại thay vì báo lỗi cho người dùng.
+    for (const delay of [800, 2000]) {
+      if (res.status !== 502 && res.status !== 503 && res.status !== 504) break;
+      const remaining = total - (Date.now() - startedAt);
+      if (remaining < delay + 1000) break;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      res = await withTimeout(fetch(`/api${path}`, {
+        ...options,
+        signal: undefined,
+        headers: isFormData
+          ? options.headers
+          : { 'Content-Type': 'application/json', ...options.headers },
+        credentials: 'include',
+      }), remaining);
+    }
+  } catch (cause) {
+    // Mất mạng hoặc quá hạn chờ: nếu để lỗi gốc thì UI chỉ hiện "signal is aborted without reason".
+    if (cause instanceof DOMException && (cause.name === 'TimeoutError' || cause.name === 'AbortError')) {
+      throw new ApiError('Máy chủ phản hồi quá lâu, vui lòng thử lại', 408);
+    }
+    throw new ApiError(cause instanceof Error && cause.message ? `Không kết nối được máy chủ: ${cause.message}` : 'Không kết nối được máy chủ', 0);
+  }
 
   if (!res.ok) {
-    let message = `Lỗi ${res.status}`;
+    let message = res.status === 502 || res.status === 503 || res.status === 504
+      ? 'Máy chủ đang khởi động lại, vui lòng thử lại sau ít giây'
+      : `Lỗi ${res.status}`;
     try {
       const body = await res.json();
       message = body.message ?? message;
@@ -38,8 +67,39 @@ async function request<T>(
   return res.text() as unknown as T;
 }
 
-/** Một số lệnh phải gọi sang Zalo (tải danh sách nhóm, gửi tin) nên cần hạn chờ dài hơn 5 giây mặc định. */
-const slow = (timeoutMs: number): RequestInit => ({ signal: AbortSignal.timeout(timeoutMs) });
+/**
+ * Một số lệnh phải gọi sang Zalo (tải danh sách nhóm, gửi tin) nên cần hạn chờ dài hơn
+ * 20 giây mặc định. Hạn chờ được đính kèm theo `RequestInit` để `request()` tự canh giờ.
+ */
+const TIMEOUT_KEY = '__timeoutMs';
+type TimedInit = RequestInit & { [TIMEOUT_KEY]?: number };
+
+const timeoutOf = (options: RequestInit) => (options as TimedInit)[TIMEOUT_KEY];
+const slow = (timeoutMs: number): RequestInit => ({ [TIMEOUT_KEY]: timeoutMs } as TimedInit);
+
+/** `fetch` kèm hạn chờ tính trên đồng hồ trình duyệt (không dùng `AbortSignal.timeout` để giữ đúng base URL). */
+async function withTimeout(promise: Promise<Response>, timeoutMs: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new DOMException('Hết thời gian chờ', 'TimeoutError')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * URL hiển thị của tệp đã tải lên. API trả `/uploads/...` nhưng trên web path đó là
+ * route của Next.js (bị middleware chặn về /login) — tệp thật được phục vụ dưới
+ * `/api/uploads/...`, đúng đích mà rewrite `/api/*` chuyển sang API.
+ */
+export function fileUrl(url: string) {
+  return url.startsWith('/uploads/') ? `/api${url}` : url;
+}
 
 export const api = {
   get: <T>(path: string, options?: RequestInit) => request<T>(path, options),

@@ -10,7 +10,7 @@ import { Topbar } from '@/components/layout/topbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RichTextEditor } from '@/components/group-broadcast/rich-text-editor';
-import { api } from '@/lib/api';
+import { api, fileUrl } from '@/lib/api';
 import { cn, formatDateTime, formatRelativeTime } from '@/lib/utils';
 import {
   useBroadcastAction, useDeleteGroupBroadcast, useGroupBroadcasts, useSaveGroupBroadcast,
@@ -335,7 +335,7 @@ export default function GroupBroadcastPage() {
               <div className="flex flex-wrap gap-2.5">
                 {form.images.map((image, index) => <div key={image.url} className="group relative h-24 w-24 overflow-hidden rounded-xl border bg-secondary/40">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={image.url} alt={image.name} title={image.name} className="h-full w-full object-cover" />
+                  <img src={fileUrl(image.url)} alt={image.name} title={image.name} className="h-full w-full object-cover" />
                   <span className="absolute left-1 top-1 rounded-full bg-black/60 px-1.5 text-[10px] font-semibold text-white tabular-nums">{index + 1}</span>
                   <button
                     type="button"
@@ -430,7 +430,7 @@ export default function GroupBroadcastPage() {
               {form.images.length > 0 && <div className="flex flex-wrap gap-1.5">
                 {form.images.map((image) => <span key={image.url} className="h-12 w-12 overflow-hidden rounded-lg border bg-secondary/40">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={image.url} alt={image.name} className="h-full w-full object-cover" />
+                  <img src={fileUrl(image.url)} alt={image.name} className="h-full w-full object-cover" />
                 </span>)}
               </div>}
               {!preview?.text && form.images.length === 0 && <p className="text-xs text-muted-foreground">Nhập nội dung hoặc thêm ảnh để xem trước.</p>}
@@ -500,7 +500,7 @@ export default function GroupBroadcastPage() {
                   {broadcast.images.length > 0 && <div className="flex flex-wrap gap-1.5">
                     {broadcast.images.map((image) => <span key={image.url} className="h-11 w-11 overflow-hidden rounded-md border bg-background">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={image.url} alt={image.name} title={image.name} className="h-full w-full object-cover" />
+                      <img src={fileUrl(image.url)} alt={image.name} title={image.name} className="h-full w-full object-cover" />
                     </span>)}
                   </div>}
                 </div>

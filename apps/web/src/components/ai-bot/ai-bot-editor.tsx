@@ -13,7 +13,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { AiBotDocumentsPanel } from '@/components/ai-bot/ai-bot-documents-panel';
 import { useCreateAiBot, useDeleteAiBot, useOpenRouterModels, useTestAiBot, useUpdateAiBot } from '@/hooks/use-ai-bot';
 import { AiBotConfig, AiBotRule, AiProvider } from '@/lib/types';
-import { ApiError } from '@/lib/api';
+import { ApiError, fileUrl } from '@/lib/api';
+// fileUrl: ảnh /uploads của hệ thống phải lấy qua /api/uploads (route Next.js chặn /uploads).
 
 const PROVIDER_LABELS: Record<AiProvider, string> = {
   ANTHROPIC: 'Anthropic Claude',

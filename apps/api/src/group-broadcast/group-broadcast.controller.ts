@@ -1,8 +1,8 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { mkdirSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { memoryStorage } from 'multer';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -11,6 +11,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser, CurrentUserPayload } from '../common/decorators/current-user.decorator';
 import { GroupBroadcastService } from './group-broadcast.service';
 import { UpsertGroupBroadcastDto } from './dto/upsert-group-broadcast.dto';
+import { displayImageName, imageExtension, resolveImageMime } from './broadcast-image';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN, Role.MANAGER)
@@ -28,28 +29,42 @@ export class GroupBroadcastController {
     return this.broadcasts.groups(accountId, user.userId, user.role);
   }
 
-  /** Tải ảnh gửi kèm — nhận nhiều ảnh trong một lượt. */
+  /**
+   * Tải ảnh gửi kèm — nhận nhiều ảnh trong một lượt. Tệp được giữ trong bộ nhớ rồi
+   * kiểm tra nội dung trước khi ghi đĩa: tên tệp/định dạng do trình duyệt gửi không
+   * đáng tin (ảnh `IMG_1.JPEG`, tệp không đuôi, định dạng sai), còn Zalo chỉ gửi được
+   * tệp có đuôi ảnh hỗ trợ. Lỗi định dạng trả 400 để client hiện đúng thông báo.
+   */
   @Post('images')
   @UseInterceptors(FilesInterceptor('files', 10, {
-    storage: diskStorage({
-      destination: (_req, _file, callback) => {
-        const directory = join(process.cwd(), 'uploads');
-        mkdirSync(directory, { recursive: true });
-        callback(null, directory);
-      },
-      filename: (_req, file, callback) => callback(null, `${randomUUID()}${extname(file.originalname).toLowerCase()}`),
-    }),
+    storage: memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024, files: 10 },
     fileFilter: (_req, file, callback) => {
-      if (!/^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)) {
-        return callback(new BadRequestException('Chỉ nhận ảnh JPG, PNG, WEBP hoặc GIF'), false);
-      }
+      // Tệp PDF/ZIP/video... thì chặn sớm; còn lại cho qua để kiểm tra nội dung thật
+      // (ảnh không đuôi hay định dạng lạ vẫn tải lên được như trước, tối đa 10MB/tệp).
+      const knownOther = /^(application\/(pdf|zip|json)|text\/|video\/|audio\/)/i.test(file.mimetype ?? '')
+        && !/\.(jpe?g|pjpeg|png|webp|gif|bmp)$/i.test(file.originalname ?? '');
+      if (knownOther) return callback(new BadRequestException('Chỉ nhận ảnh JPG, PNG, WEBP, GIF hoặc BMP'), false);
       callback(null, true);
     },
   }))
   uploadImages(@UploadedFiles() files?: Express.Multer.File[]) {
     if (!files?.length) throw new BadRequestException('Vui lòng chọn ít nhất một ảnh');
-    return files.map((file) => ({ url: `/uploads/${file.filename}`, name: file.originalname, size: file.size }));
+    const directory = join(process.cwd(), 'uploads');
+    mkdirSync(directory, { recursive: true });
+    return files.map((file, index) => {
+      const mime = resolveImageMime(file.mimetype, file.buffer?.subarray(0, 12));
+      if (!mime) {
+        const name = file.originalname?.normalize('NFC') || `Tệp ${index + 1}`;
+        const isHeic = /^(image\/hei[cf]|image\/heic-sequence)$/i.test(file.mimetype ?? '') || /\.(heic|heif)$/i.test(name);
+        throw new BadRequestException(isHeic
+          ? `“${name}” là ảnh HEIC/HEIF của iPhone — hãy chuyển sang JPG rồi tải lại`
+          : `“${name}” không phải ảnh JPG, PNG, WEBP, GIF hoặc BMP`);
+      }
+      const filename = `${randomUUID()}${imageExtension(mime)}`;
+      writeFileSync(join(directory, filename), file.buffer);
+      return { url: `/uploads/${filename}`, name: displayImageName(file.originalname, index, mime), size: file.size };
+    });
   }
 
   @Post('preview')

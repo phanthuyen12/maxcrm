@@ -5,6 +5,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PersonalZaloAccountsService } from '../zalo-personal/personal-zalo-accounts.service';
 import { htmlToZaloMessage } from '../zalo-personal/html-message';
 import { existingUploadPath } from '../zalo-personal/upload-path';
+import { copyFileSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { hasImageExtension, hasSendableImageExtension, imageExtension, resolveImageMime } from './broadcast-image';
 import { UpsertGroupBroadcastDto } from './dto/upsert-group-broadcast.dto';
 import { firstRunAt, nextRunAfter, parseWeekdays, serializeWeekdays } from './group-broadcast.schedule';
 
@@ -289,6 +293,10 @@ export class GroupBroadcastService {
       } catch (error) {
         throw new BadRequestException(error instanceof Error ? error.message : 'Ảnh gửi kèm không hợp lệ');
       }
+      // Ảnh cũ (hoặc do phiên bản trước lưu) có thể mang đuôi `.jpeg`/không đuôi mà Zalo
+      // không nhận. Đổi sang tên có đuôi chuẩn để lượt gửi không hỏng ở phút cuối.
+      const repairedUrl = await this.ensureSendableImage(image.url);
+      if (repairedUrl) image.url = repairedUrl;
     }
 
     if (!content.text.trim() && images.length === 0) throw new BadRequestException('Hãy nhập nội dung hoặc chọn ít nhất một ảnh');
@@ -309,6 +317,28 @@ export class GroupBroadcastService {
     if (!nextRun) throw new BadRequestException('Thời điểm hẹn giờ đã trôi qua. Hãy chọn mốc trong tương lai.');
 
     return { content, targets, images, nextRun, repeat, scheduledAt };
+  }
+
+  /**
+   * Zalo chỉ nhận đường dẫn ảnh có đuôi hợp lệ. Nếu tệp trên đĩa còn đúng nhưng tên
+   * đuôi chưa chuẩn, tạo bản sao tên chuẩn và dùng bản sao đó; không sửa được thì trả
+   * lại nguyên URL để lỗi lộ ra khi gửi.
+   */
+  private async ensureSendableImage(url: string) {
+    if (hasSendableImageExtension(url)) return null;
+    // Đuôi không phải ảnh (vd. tệp lạ) thì để nguyên cho bước kiểm tra phía trên báo lỗi.
+    if (!hasImageExtension(url)) return null;
+    try {
+      const source = await existingUploadPath(url);
+      const head = readFileSync(source).subarray(0, 12);
+      const mime = resolveImageMime(undefined, head);
+      if (!mime) return null;
+      const filename = `${randomUUID()}${imageExtension(mime)}`;
+      copyFileSync(source, join(dirname(source), filename));
+      return `/uploads/${filename}`;
+    } catch {
+      return null;
+    }
   }
 
   private async load(id: string, userId: string, role: string) {
