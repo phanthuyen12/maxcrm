@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Bold, Italic, List, ListOrdered, Minus, Quote, Strikethrough, Underline } from 'lucide-react';
+import { Bold, Italic, List, ListOrdered, Minus, Quote, Strikethrough, Underline, Palette } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -91,6 +91,16 @@ export function RichTextEditor({
             style={{ backgroundColor: color.value }}
           />
         ))}
+        <label className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:bg-secondary" title="Chọn màu tùy chỉnh" aria-label="Chọn màu tùy chỉnh">
+          <Palette className="h-3.5 w-3.5" />
+          <input
+            type="color"
+            aria-label="Màu chữ tùy chỉnh"
+            disabled={disabled}
+            onChange={(event) => exec('foreColor', event.currentTarget.value)}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:pointer-events-none"
+          />
+        </label>
       </div>
       <div
         ref={editorRef}

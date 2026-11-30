@@ -5,20 +5,13 @@ import { TextStyle, type Style } from 'zca-js';
  * định dạng (`styles`). Module này nhận HTML soạn từ trình editor của web rồi
  * dịch sang đúng cặp { text, styles } mà `api.sendMessage` hiểu được.
  *
- * Bảng màu của Zalo chỉ có 4 màu, nên màu bất kỳ trong HTML được quy về màu gần
- * nhất theo khoảng cách RGB.
+ * Zalo biểu diễn màu bằng style `c_<hex>`; ngoài 4 màu đặt tên sẵn, các mã
+ * màu khác cũng được truyền theo cùng định dạng.
  */
 
 export type ZaloMessageContent = { text: string; styles: Style[] };
 
 const MAX_LENGTH = 2000;
-
-const ZALO_COLORS: Array<{ st: TextStyle; rgb: [number, number, number] }> = [
-  { st: TextStyle.Red, rgb: [0xdb, 0x34, 0x2e] },
-  { st: TextStyle.Orange, rgb: [0xf2, 0x78, 0x06] },
-  { st: TextStyle.Yellow, rgb: [0xf7, 0xb5, 0x03] },
-  { st: TextStyle.Green, rgb: [0x15, 0xa8, 0x5f] },
-];
 
 const NAMED_COLORS: Record<string, [number, number, number]> = {
   red: [255, 0, 0], crimson: [220, 20, 60], firebrick: [178, 34, 34], maroon: [128, 0, 0],
@@ -81,14 +74,14 @@ function parseColor(raw: string): [number, number, number] | null {
  * thì chữ đen dán từ Word sẽ bị biến thành chữ xanh.
  */
 function nearestZaloColor(rgb: [number, number, number]): TextStyle | null {
-  if (Math.max(...rgb) - Math.min(...rgb) < 40) return null;
-  let best = ZALO_COLORS[0];
-  let bestDistance = Number.POSITIVE_INFINITY;
-  for (const candidate of ZALO_COLORS) {
-    const distance = (candidate.rgb[0] - rgb[0]) ** 2 + (candidate.rgb[1] - rgb[1]) ** 2 + (candidate.rgb[2] - rgb[2]) ** 2;
-    if (distance < bestDistance) { bestDistance = distance; best = candidate; }
-  }
-  return best.st;
+  const [red, green, blue] = rgb;
+  const brightness = Math.max(red, green, blue);
+  // Màu chữ mặc định của editor/theme đôi khi là xanh navy rất tối thay vì
+  // đen/xám thuần. Xem các màu tối và gần xám là màu mặc định để không biến
+  // chúng thành màu chữ tùy ý khi gửi.
+  if (brightness < 96 || brightness - Math.min(red, green, blue) < 40) return null;
+  const hex = rgb.map((channel) => Math.max(0, Math.min(255, channel)).toString(16).padStart(2, '0')).join('');
+  return `c_${hex}` as TextStyle;
 }
 
 function parseAttributes(raw: string) {
