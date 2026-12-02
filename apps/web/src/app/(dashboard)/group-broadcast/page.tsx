@@ -19,6 +19,33 @@ import {
 } from '@/hooks/use-group-broadcasts';
 
 type Account = { id: string; name: string; status: string };
+type PreviewStyle = { start: number; len: number; st: string };
+
+function renderStyledPreview(text: string, styles: PreviewStyle[]) {
+  const runs: Array<{ text: string; styles: string[] }> = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const active = styles
+      .filter((style) => index >= style.start && index < style.start + style.len)
+      .map((style) => style.st)
+      .sort();
+    const previous = runs[runs.length - 1];
+    if (previous && previous.styles.join('|') === active.join('|')) previous.text += text[index];
+    else runs.push({ text: text[index], styles: active });
+  }
+
+  return runs.map((run, index) => {
+    const color = run.styles.find((style) => style.startsWith('c_'))?.slice(2);
+    const decorations = [
+      run.styles.includes('u') ? 'underline' : '',
+      run.styles.includes('s') ? 'line-through' : '',
+    ].filter(Boolean).join(' ');
+    return <span
+      key={index}
+      className={cn(run.styles.includes('b') && 'font-bold', run.styles.includes('i') && 'italic', run.styles.includes('f_13') && 'text-xs', run.styles.includes('f_18') && 'text-lg')}
+      style={{ color: color && /^[\da-f]{6}$/i.test(color) ? `#${color}` : undefined, textDecoration: decorations || undefined }}
+    >{run.text}</span>;
+  });
+}
 
 const REPEAT_OPTIONS: Array<{ value: BroadcastRepeat; label: string; hint: string }> = [
   { value: 'NONE', label: 'Một lần', hint: 'Gửi đúng một lần vào mốc đã chọn' },
@@ -79,7 +106,7 @@ export default function GroupBroadcastPage() {
   const [accounts, setAccounts] = React.useState<Account[]>([]);
   const [form, setForm] = React.useState(emptyForm);
   const [groupSearch, setGroupSearch] = React.useState('');
-  const [preview, setPreview] = React.useState<{ text: string; length: number } | null>(null);
+  const [preview, setPreview] = React.useState<{ text: string; length: number; styles: PreviewStyle[] } | null>(null);
   const [error, setError] = React.useState('');
   const [expandedRun, setExpandedRun] = React.useState('');
 
@@ -104,7 +131,7 @@ export default function GroupBroadcastPage() {
   React.useEffect(() => {
     if (!form.contentHtml.trim()) { setPreview(null); return; }
     const timer = setTimeout(() => {
-      api.post<{ text: string; length: number }>('/group-broadcasts/preview', { contentHtml: form.contentHtml })
+      api.post<{ text: string; length: number; styles: PreviewStyle[] }>('/group-broadcasts/preview', { contentHtml: form.contentHtml })
         .then(setPreview)
         .catch(() => setPreview(null));
     }, 400);
@@ -199,7 +226,7 @@ export default function GroupBroadcastPage() {
     }
   };
 
-  const addImages = async (files: FileList | null) => {
+  const addImages = async (files: File[] | null) => {
     if (!files?.length) return;
     const room = 10 - form.images.length;
     if (room <= 0) { toast.error('Mỗi tin chỉ gửi kèm tối đa 10 ảnh.'); return; }
@@ -223,9 +250,9 @@ export default function GroupBroadcastPage() {
   const hasContent = form.contentHtml.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length > 0;
   const canSubmit = Boolean(form.accountId && form.name.trim() && form.targets.length && (hasContent || form.images.length)) && !save.isPending && !upload.isPending;
 
-  return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+  return <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
     <Topbar title="Hẹn giờ gửi tin nhóm Zalo" />
-    <main className="scrollbar-thin flex-1 overflow-y-auto p-4 md:p-6 xl:p-8">
+    <main className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4 md:p-6 xl:p-8">
       <div className="mx-auto max-w-[1440px] space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -236,7 +263,7 @@ export default function GroupBroadcastPage() {
           <div className="rounded-full border bg-card px-3 py-1.5 text-xs text-muted-foreground">Lịch được quét mỗi phút · giờ Việt Nam</div>
         </div>
 
-        <form onSubmit={submit} className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <form onSubmit={submit} className="grid min-w-0 items-start gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(220px,260px)]">
           <div className="min-w-0 space-y-5 rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
             <div className="flex items-start gap-3 border-b pb-4">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"><CalendarClock className="h-5 w-5" /></span>
@@ -348,7 +375,7 @@ export default function GroupBroadcastPage() {
                     <button type="button" aria-label="Chuyển ảnh xuống sau" disabled={index === form.images.length - 1} onClick={() => moveImage(index, 1)} className="flex h-6 flex-1 items-center justify-center text-white disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>)}
-                {form.images.length < 10 && <label className={cn('flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed bg-background text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:bg-secondary/40', upload.isPending && 'pointer-events-none opacity-60')}>
+                {form.images.length < 10 && <label className={cn('relative flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed bg-background text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:bg-secondary/40', upload.isPending && 'pointer-events-none opacity-60')}>
                   {upload.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
                   <span>{upload.isPending ? 'Đang tải…' : 'Thêm ảnh'}</span>
                   <input
@@ -356,8 +383,8 @@ export default function GroupBroadcastPage() {
                     accept="image/jpeg,image/png,image/webp,image/gif"
                     multiple
                     disabled={upload.isPending}
-                    onChange={(event) => { const files = event.target.files; event.currentTarget.value = ''; void addImages(files); }}
-                    className="sr-only"
+                    onChange={(event) => { const input = event.currentTarget; const files = Array.from(input.files ?? []); input.value = ''; input.blur(); void addImages(files); }}
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                   />
                 </label>}
               </div>
@@ -376,7 +403,7 @@ export default function GroupBroadcastPage() {
             </div>
           </div>
 
-          <aside className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
+          <aside className="min-w-0 space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
             <div><h2 className="text-sm font-semibold">Hẹn giờ</h2><p className="mt-1 text-xs text-muted-foreground">Thời gian tính theo giờ Việt Nam.</p></div>
 
             <label className="block space-y-2 text-sm">
@@ -426,11 +453,11 @@ export default function GroupBroadcastPage() {
 
             <div className="space-y-2 rounded-xl border border-dashed p-3">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Eye className="h-3.5 w-3.5" />Zalo sẽ nhận được</p>
-              {preview?.text && <p className="whitespace-pre-wrap break-words text-sm leading-6">{preview.text}</p>}
-              {form.images.length > 0 && <div className="flex flex-wrap gap-1.5">
-                {form.images.map((image) => <span key={image.url} className="h-12 w-12 overflow-hidden rounded-lg border bg-secondary/40">
+              {preview?.text && <p className="whitespace-pre-wrap break-words text-sm leading-6">{renderStyledPreview(preview.text, preview.styles ?? [])}</p>}
+              {form.images.length > 0 && <div className={cn('flex gap-1.5', form.images.length === 1 ? 'flex-col' : 'flex-wrap')}>
+                {form.images.map((image) => <span key={image.url} className={cn('block overflow-hidden rounded-lg border bg-secondary/40', form.images.length === 1 ? 'aspect-video max-h-44 w-full' : 'h-12 w-12')}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={image.url} alt={image.name} className="h-full w-full object-cover" />
+                  <img src={image.url} alt={image.name} className={cn('block w-full', form.images.length === 1 ? 'h-full object-contain' : 'h-full object-cover')} />
                 </span>)}
               </div>}
               {!preview?.text && form.images.length === 0 && <p className="text-xs text-muted-foreground">Nhập nội dung hoặc thêm ảnh để xem trước.</p>}

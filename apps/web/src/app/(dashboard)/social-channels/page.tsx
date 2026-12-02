@@ -34,9 +34,9 @@ export default function SocialChannelsPage() {
 
   async function remove(id: string) { await api.delete(`/social-channels/${id}`); await refresh(); }
 
-  return <div className="flex flex-1 flex-col overflow-hidden">
+  return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <Topbar title="Kết nối Telegram & Facebook" />
-    <div className="flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
+    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
       <p className="text-sm text-muted-foreground">Kết nối bot Telegram hoặc Facebook Page để nhận và trả lời tin nhắn ngay trong hộp thư.</p>
       <Card><CardHeader><CardTitle>Thêm kênh</CardTitle></CardHeader><CardContent>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">

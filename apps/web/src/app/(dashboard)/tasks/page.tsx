@@ -24,9 +24,9 @@ export default function TasksPage() {
   });
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Công việc" />
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {(['all', 'todo', 'overdue', 'done'] as const).map((f) => (

@@ -86,7 +86,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className={`hidden h-full min-w-[68px] shrink-0 flex-col overflow-hidden bg-[#003F35] text-white transition-[width] duration-200 md:!flex ${collapsed ? 'w-[68px]' : 'w-[224px]'}`}>
+    <aside className={`fixed inset-y-0 left-0 z-40 hidden h-dvh min-h-0 min-w-[68px] shrink-0 flex-col overflow-hidden bg-[#003F35] text-white transition-[width] duration-200 md:!flex ${collapsed ? 'w-[68px]' : 'w-[224px]'}`}>
       <div className={`flex h-[68px] shrink-0 items-center border-b border-white/10 ${collapsed ? 'justify-center px-2' : 'px-5'}`}>
         {collapsed
           ? <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-[#52DDB2]"><Blocks className="h-5 w-5" /></div>
@@ -96,7 +96,7 @@ export function Sidebar() {
             </div>}
       </div>
       <TooltipProvider delayDuration={180}>
-      <nav className={`hide-scrollbar flex-1 overflow-y-auto py-3 ${collapsed ? 'px-2' : 'px-3'}`}>
+      <nav className={`hide-scrollbar min-h-0 flex-1 overflow-y-auto py-3 ${collapsed ? 'px-2' : 'px-3'}`}>
         {NAV_GROUPS.map((group) => {
           const groupItems = group.items.filter(allowed);
           if (!groupItems.length) return null;

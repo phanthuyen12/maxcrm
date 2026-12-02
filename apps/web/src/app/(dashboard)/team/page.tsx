@@ -130,9 +130,9 @@ export default function TeamPage() {
     }
   };
 
-  return <div className="flex flex-1 flex-col overflow-hidden">
+  return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Quản lý tài khoản" />
-    <main className="flex-1 overflow-y-auto p-4 md:p-6">
+    <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
       <div className="mx-auto max-w-5xl space-y-5">
         <section className="rounded-xl border bg-card p-5">
           <h2 className="text-lg font-semibold">Tạo thành viên</h2>

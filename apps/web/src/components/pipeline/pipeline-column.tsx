@@ -33,7 +33,7 @@ export function PipelineColumn({
         </div>
         <span className="text-xs text-muted-foreground">{formatCurrency(totalValue)}</span>
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto p-2 scrollbar-thin">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2 scrollbar-thin">
         {deals.map((deal) => (
           <DealCard key={deal.id} deal={deal} />
         ))}

@@ -20,9 +20,9 @@ export default function ReportsPage() {
   if (isLoading || !user || user.role === 'AGENT') return null;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Báo cáo" />
-      <div className="flex-1 space-y-4 overflow-y-auto p-4 md:p-6">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 md:p-6">
         <div className="grid gap-4 lg:grid-cols-2">
           <EngagementChart />
           <PipelineSummaryChart />

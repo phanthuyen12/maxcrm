@@ -281,9 +281,9 @@ function CatalogTab() {
 
 export default function SettingsPage() {
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Cài đặt" />
-      <div className="flex-1 overflow-y-auto p-4 md:p-7">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-7">
         <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex items-center gap-4"><span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/15 bg-accent text-accent-foreground"><SlidersHorizontal className="h-6 w-6"/></span><div><h2 className="text-2xl font-bold tracking-tight">Cài đặt</h2><p className="mt-1 text-sm text-muted-foreground">Quản lý hồ sơ và tùy chọn tài khoản của bạn</p></div></div>
         <Tabs defaultValue="account" className="space-y-5">

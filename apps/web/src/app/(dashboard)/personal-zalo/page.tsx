@@ -232,9 +232,9 @@ export default function PersonalZaloPage() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Không xóa được dữ liệu chat'); }
   };
 
-  return <div className="flex flex-1 flex-col overflow-hidden">
+  return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <Topbar title="Quản lý nhiều tài khoản Zalo" />
-    <main className="scrollbar-thin flex-1 overflow-y-auto p-4 md:p-7">
+    <main className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4 md:p-7">
       <section className="mx-auto max-w-7xl space-y-6">
         <div className="flex items-center gap-4">
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-accent text-accent-foreground"><Smartphone className="h-6 w-6" /></span>

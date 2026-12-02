@@ -73,7 +73,7 @@ export function MobileNav() {
             </div>
             <span className="font-bold tracking-wide">MAXCRM</span>
           </DialogPrimitive.Title>
-          <nav className="flex-1 space-y-0.5 overflow-y-auto">
+          <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
             {navItems.map((item) => {
               const active = pathname === item.href || pathname.startsWith(item.href + '/');
               const Icon = item.icon;

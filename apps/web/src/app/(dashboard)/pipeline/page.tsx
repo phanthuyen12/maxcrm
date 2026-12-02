@@ -42,12 +42,12 @@ export default function PipelinePage() {
   };
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Pipeline bán hàng" />
       <div className="flex items-center justify-end border-b bg-card px-4 py-2">
         <CreateDealDialog />
       </div>
-      <div className="flex-1 overflow-x-auto overflow-y-hidden p-4">
+      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden p-4">
         <StateView
           isLoading={isLoading}
           isError={isError}

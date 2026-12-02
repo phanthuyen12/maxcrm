@@ -17,14 +17,14 @@ export default function OverviewPage() {
   const { data: user, isLoading: userLoading } = useCurrentUser();
 
   if (userLoading || !user) {
-    return <div className="flex flex-1 flex-col overflow-hidden"><Topbar title="Tổng quan" /><main className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Đang tải bảng điều khiển…</main></div>;
+    return <div className="flex min-h-0 flex-1 flex-col overflow-hidden"><Topbar title="Tổng quan" /><main className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Đang tải bảng điều khiển…</main></div>;
   }
 
   if (user.role === 'AGENT') {
     return (
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <Topbar title="Tổng quan" />
-        <main className="scrollbar-thin flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
+        <main className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/15 bg-accent text-accent-foreground"><LayoutDashboard className="h-5 w-5" /></span>
             <div><h1 className="text-[26px] font-semibold leading-tight tracking-tight">Không gian của tôi</h1><p className="mt-1 text-sm text-muted-foreground">Tổng quan công việc được phân công cho bạn</p></div>
@@ -38,9 +38,9 @@ export default function OverviewPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Tổng quan" />
-      <main className="scrollbar-thin flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
+      <main className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/15 bg-accent text-accent-foreground"><LayoutDashboard className="h-5 w-5" /></span>
           <div><h1 className="text-[26px] font-semibold leading-tight tracking-tight">Bảng điều khiển</h1><p className="mt-1 text-sm text-muted-foreground">Tổng quan khách hàng, hội thoại và hiệu suất chăm sóc</p></div>

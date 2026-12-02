@@ -35,9 +35,9 @@ export default function CustomerDetailPage() {
   const deleteCustomer = useDeleteCustomer();
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Hồ sơ khách hàng" />
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <Button variant="ghost" size="sm" className="mb-3" onClick={() => router.push('/customers')}>
           <ArrowLeft className="h-4 w-4" /> Quay lại danh sách
         </Button>

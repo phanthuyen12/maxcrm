@@ -108,7 +108,7 @@ export default function GroupScannerPage() {
 
   return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <Topbar title="Quét thành viên nhóm Zalo" />
-    <main className="flex-1 overflow-y-auto p-4 md:p-6">
+    <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
       <div className="mx-auto max-w-6xl space-y-5">
         <section className="rounded-xl border bg-card p-5">
           <div className="mb-4 flex items-center gap-3">

@@ -13,9 +13,9 @@ export default function OaConnectionsPage() {
   const { data, isLoading, isError, refetch } = useZaloOAs();
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Kết nối Zalo OA" />
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <p className="mb-4 text-sm text-muted-foreground">
           Quản lý các tài khoản Zalo Official Account đã kết nối, webhook nhận tin nhắn, giới hạn gửi tin theo
           chính sách Zalo OA và nhân viên tiếp nhận chat. Dữ liệu kết nối/đồng bộ/webhook trong môi trường demo

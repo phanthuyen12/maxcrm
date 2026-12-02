@@ -16,9 +16,9 @@ export default function TemplatesPage() {
   const deleteTemplate = useDeleteTemplate();
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Mẫu tin nhắn" />
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mb-4 flex justify-end">
           <CreateTemplateDialog />
         </div>

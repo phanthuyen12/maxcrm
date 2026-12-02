@@ -21,7 +21,7 @@ function InboxContent() {
   }, [searchParams]);
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Hộp thư Zalo" />
       <div className="flex min-h-0 flex-1 overflow-hidden border-t bg-card">
         <div className={`min-h-0 w-full shrink-0 md:w-[300px] lg:w-[320px] ${selectedId ? 'hidden md:flex' : 'flex'} flex-col`}>

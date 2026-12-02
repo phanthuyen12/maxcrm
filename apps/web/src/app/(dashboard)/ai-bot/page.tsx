@@ -11,9 +11,9 @@ export default function AiBotPage() {
   const { data, isLoading, isError, refetch } = useAiBotChannels();
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Topbar title="Trợ lý AI" />
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <p className="mb-4 text-sm text-muted-foreground">
           Cho mỗi kênh: tab <span className="font-medium text-foreground">Cấu hình</span> để dán API key, chọn model
           và viết hướng dẫn trả lời; tab <span className="font-medium text-foreground">Tài liệu</span> để tải lên
