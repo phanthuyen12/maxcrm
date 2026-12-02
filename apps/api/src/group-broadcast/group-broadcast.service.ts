@@ -208,7 +208,9 @@ export class GroupBroadcastService {
       let sent = 0;
       let failed = 0;
       const connected = this.accounts.isConnected(broadcast.accountId);
-      const styles = (broadcast.styles ?? []) as unknown as Style[];
+      const content = broadcast.contentHtml
+        ? htmlToZaloMessage(broadcast.contentHtml)
+        : { text: broadcast.contentText, styles: (broadcast.styles ?? []) as unknown as Style[] };
       const imageUrls = broadcast.images.map((image) => image.url);
       for (let index = 0; index < results.length; index++) {
         const result = results[index];
@@ -223,8 +225,8 @@ export class GroupBroadcastService {
             accountId: broadcast.accountId,
             groupId: result.groupId,
             groupName: result.groupName,
-            text: broadcast.contentText,
-            styles,
+            text: content.text,
+            styles: content.styles,
             imageUrls,
             senderId: broadcast.createdById,
           });

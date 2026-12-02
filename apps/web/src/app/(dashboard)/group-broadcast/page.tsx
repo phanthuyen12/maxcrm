@@ -9,6 +9,7 @@ import {
 import { Topbar } from '@/components/layout/topbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RichTextEditor } from '@/components/group-broadcast/rich-text-editor';
 import { api } from '@/lib/api';
 import { cn, formatDateTime, formatRelativeTime } from '@/lib/utils';
@@ -19,6 +20,13 @@ import {
 } from '@/hooks/use-group-broadcasts';
 
 type Account = { id: string; name: string; status: string };
+const SCHEDULE_ACTIONS = {
+  'run-now': { title: 'Gửi ngay', description: 'Tin nhắn sẽ được gửi ngay đến các nhóm đã chọn.', success: 'Đã bắt đầu gửi — kết quả cập nhật bên dưới' },
+  pause: { title: 'Tạm dừng', description: 'Lịch sẽ không tự gửi trong thời gian tạm dừng.', success: 'Đã tạm dừng lịch' },
+  resume: { title: 'Tiếp tục', description: 'Lịch sẽ được kích hoạt lại để gửi tự động.', success: 'Đã tiếp tục lịch' },
+  cancel: { title: 'Hủy lịch', description: 'Lịch này sẽ không tự gửi nữa.', success: 'Đã hủy lịch' },
+  delete: { title: 'Xóa lịch', description: 'Lịch sẽ bị xóa. Thao tác này không thể hoàn lại.', success: 'Đã xóa lịch gửi' },
+} as const;
 type PreviewStyle = { start: number; len: number; st: string };
 
 function renderStyledPreview(text: string, styles: PreviewStyle[]) {
@@ -109,6 +117,8 @@ export default function GroupBroadcastPage() {
   const [preview, setPreview] = React.useState<{ text: string; length: number; styles: PreviewStyle[] } | null>(null);
   const [error, setError] = React.useState('');
   const [expandedRun, setExpandedRun] = React.useState('');
+  const [confirmation, setConfirmation] = React.useState<{ broadcast: GroupBroadcast; kind: keyof typeof SCHEDULE_ACTIONS } | null>(null);
+  const [confirmationError, setConfirmationError] = React.useState('');
 
   const broadcasts = useGroupBroadcasts();
   const groups = useZaloGroups(form.accountId);
@@ -206,23 +216,27 @@ export default function GroupBroadcastPage() {
     }
   };
 
-  const runAction = async (id: string, next: 'pause' | 'resume' | 'cancel' | 'run-now', label: string) => {
-    try {
-      await action.mutateAsync({ id, action: next });
-      toast.success(label);
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : 'Không thực hiện được');
-    }
+  const actionPending = action.isPending || remove.isPending;
+  const openConfirmation = (broadcast: GroupBroadcast, kind: keyof typeof SCHEDULE_ACTIONS) => {
+    setConfirmationError('');
+    setConfirmation({ broadcast, kind });
   };
 
-  const deleteBroadcast = async (broadcast: GroupBroadcast) => {
-    if (!window.confirm(`Xóa lịch “${broadcast.name}”? Thao tác này không thể hoàn lại.`)) return;
+  const confirmAction = async () => {
+    if (!confirmation || actionPending) return;
+    const { broadcast, kind } = confirmation;
+    setConfirmationError('');
     try {
-      await remove.mutateAsync(broadcast.id);
-      toast.success('Đã xóa lịch gửi');
-      if (form.id === broadcast.id) setForm({ ...emptyForm(), accountId: form.accountId });
+      if (kind === 'delete') {
+        await remove.mutateAsync(broadcast.id);
+        if (form.id === broadcast.id) setForm({ ...emptyForm(), accountId: form.accountId });
+      } else {
+        await action.mutateAsync({ id: broadcast.id, action: kind });
+      }
+      toast.success(SCHEDULE_ACTIONS[kind].success);
+      setConfirmation(null);
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : 'Không xóa được lịch gửi');
+      setConfirmationError(cause instanceof Error ? cause.message : 'Không thực hiện được thao tác.');
     }
   };
 
@@ -349,7 +363,7 @@ export default function GroupBroadcastPage() {
               <span className="font-medium">Nội dung tin nhắn</span>
               <RichTextEditor value={form.contentHtml} onChange={(contentHtml) => setForm((current) => ({ ...current, contentHtml }))} />
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>Zalo chỉ nhận 4 màu đậm/cam/vàng/xanh; màu khác sẽ được quy về màu gần nhất.</span>
+                <span>Xem màu chữ sau khi xử lý trong khung “Zalo sẽ nhận được”.</span>
                 <span className="tabular-nums">{preview?.length ?? 0} / 2000 ký tự</span>
               </div>
             </div>
@@ -498,12 +512,12 @@ export default function GroupBroadcastPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Button type="button" variant="outline" size="sm" className="h-8" disabled={action.isPending} onClick={() => runAction(broadcast.id, 'run-now', 'Đã bắt đầu gửi — kết quả cập nhật bên dưới')}><Send className="h-3.5 w-3.5" />Gửi ngay</Button>
-                    {broadcast.status === 'SCHEDULED' && <Button type="button" variant="outline" size="sm" className="h-8" disabled={action.isPending} onClick={() => runAction(broadcast.id, 'pause', 'Đã tạm dừng lịch')}><Pause className="h-3.5 w-3.5" />Tạm dừng</Button>}
-                    {broadcast.status === 'PAUSED' && <Button type="button" variant="outline" size="sm" className="h-8" disabled={action.isPending} onClick={() => runAction(broadcast.id, 'resume', 'Đã tiếp tục lịch')}><Play className="h-3.5 w-3.5" />Tiếp tục</Button>}
-                    {(broadcast.status === 'SCHEDULED' || broadcast.status === 'PAUSED') && <Button type="button" variant="outline" size="sm" className="h-8" disabled={action.isPending} onClick={() => runAction(broadcast.id, 'cancel', 'Đã hủy lịch')}><XCircle className="h-3.5 w-3.5" />Hủy lịch</Button>}
+                     <Button type="button" variant="outline" size="sm" className="h-8" disabled={actionPending} onClick={() => openConfirmation(broadcast, 'run-now')}><Send className="h-3.5 w-3.5" />Gửi ngay</Button>
+                     {broadcast.status === 'SCHEDULED' && <Button type="button" variant="outline" size="sm" className="h-8" disabled={actionPending} onClick={() => openConfirmation(broadcast, 'pause')}><Pause className="h-3.5 w-3.5" />Tạm dừng</Button>}
+                     {broadcast.status === 'PAUSED' && <Button type="button" variant="outline" size="sm" className="h-8" disabled={actionPending} onClick={() => openConfirmation(broadcast, 'resume')}><Play className="h-3.5 w-3.5" />Tiếp tục</Button>}
+                     {(broadcast.status === 'SCHEDULED' || broadcast.status === 'PAUSED') && <Button type="button" variant="outline" size="sm" className="h-8" disabled={actionPending} onClick={() => openConfirmation(broadcast, 'cancel')}><XCircle className="h-3.5 w-3.5" />Hủy lịch</Button>}
                     <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => startEdit(broadcast)}><Pencil className="h-3.5 w-3.5" />Sửa</Button>
-                    <Button type="button" variant="outline" size="sm" className="h-8 text-destructive hover:text-destructive" disabled={remove.isPending} onClick={() => deleteBroadcast(broadcast)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                     <Button type="button" variant="outline" size="sm" aria-label="Xóa lịch" className="h-8 text-destructive hover:text-destructive" disabled={actionPending} onClick={() => openConfirmation(broadcast, 'delete')}><Trash2 className="h-3.5 w-3.5" /></Button>
                   </div>
                 </div>
 
@@ -566,5 +580,21 @@ export default function GroupBroadcastPage() {
         </section>
       </div>
     </main>
+    <Dialog open={Boolean(confirmation)} onOpenChange={(open) => { if (!open && !actionPending) setConfirmation(null); }}>
+      {confirmation && <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{SCHEDULE_ACTIONS[confirmation.kind].title}</DialogTitle>
+          <DialogDescription className="break-words">Lịch “{confirmation.broadcast.name}” · {confirmation.broadcast.targets.length} nhóm. {SCHEDULE_ACTIONS[confirmation.kind].description}</DialogDescription>
+        </DialogHeader>
+        {confirmationError && <p role="alert" className="break-words text-sm text-destructive">{confirmationError}</p>}
+        <DialogFooter>
+          <Button type="button" variant="outline" disabled={actionPending} onClick={() => setConfirmation(null)}>Quay lại</Button>
+          <Button type="button" variant={confirmation.kind === 'delete' || confirmation.kind === 'cancel' ? 'destructive' : 'default'} disabled={actionPending} onClick={confirmAction}>
+            {actionPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            {actionPending ? 'Đang xử lý…' : SCHEDULE_ACTIONS[confirmation.kind].title}
+          </Button>
+        </DialogFooter>
+      </DialogContent>}
+    </Dialog>
   </div>;
 }

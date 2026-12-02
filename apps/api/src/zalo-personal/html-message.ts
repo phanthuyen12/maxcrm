@@ -253,8 +253,23 @@ export function htmlToZaloMessage(html: string, maxLength = MAX_LENGTH): ZaloMes
     const end = Math.min(limited.length, style.start - leadingTrim + style.len);
     if (end > start) clamped.push({ ...style, start, len: end - start } as Style);
   }
-  clamped.sort((left, right) => left.start - right.start || right.len - left.len);
-  return { text: limited, styles: clamped };
+  // Inner tags close first. Give their color priority and emit only one color
+  // per character so Zalo never receives competing color ranges.
+  const colors: Array<Style['st'] | undefined> = new Array(limited.length);
+  const normalized = clamped.filter((style) => {
+    if (!style.st.startsWith('c_')) return true;
+    for (let i = style.start; i < style.start + style.len; i++) colors[i] ??= style.st;
+    return false;
+  });
+  for (let start = 0; start < colors.length;) {
+    const st = colors[start];
+    let end = start + 1;
+    while (end < colors.length && colors[end] === st) end++;
+    if (st) normalized.push({ start, len: end - start, st });
+    start = end;
+  }
+  normalized.sort((left, right) => left.start - right.start || right.len - left.len);
+  return { text: limited, styles: normalized };
 }
 
 /** Văn bản xem trước (không style) — dùng cho preview và đếm ký tự. */
