@@ -151,7 +151,7 @@ export default function BulkMessagePage() {
   const visibleResults = progress.results.filter((result) => resultFilter === 'all' || result.status === resultFilter);
   return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <Topbar title="Gửi tin nhắn theo danh sách" />
-    <main className="scrollbar-thin flex-1 overflow-y-auto p-4 md:p-6 xl:p-8">
+    <main className="scrollbar-thin flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 md:p-6 xl:p-8">
       <div className="mx-auto max-w-[1440px] space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Chiến dịch Zalo</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">Gửi tin theo danh sách</h1><p className="mt-1 text-sm text-muted-foreground">Gửi tới thành viên đã quét và theo dõi kết quả từng người nhận.</p></div>

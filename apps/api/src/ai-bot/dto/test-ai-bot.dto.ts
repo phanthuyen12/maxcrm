@@ -1,5 +1,5 @@
-import { IsArray, IsIn, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
-import { AiBotRule } from './upsert-ai-bot.dto';
+import { IsArray, IsBoolean, IsIn, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import { AiBotImage, AiBotRule } from './upsert-ai-bot.dto';
 
 export interface TestChatTurn {
   role: 'user' | 'assistant';
@@ -28,10 +28,30 @@ export class TestAiBotDto {
   knowledgeBase?: string;
 
   @IsOptional()
+  @IsArray()
+  images?: AiBotImage[];
+
+  @IsOptional()
   @IsNumber()
   @Min(0)
   @Max(1)
   temperature?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  discoverFirst?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  discoveryQuestions?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  greetFirst?: boolean;
+
+  @IsOptional()
+  @IsString()
+  greeting?: string;
 
   @IsString()
   message: string;

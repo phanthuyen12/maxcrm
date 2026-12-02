@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, InternalServerErrorException, Param, Post, Put, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -50,9 +50,11 @@ export class GroupBroadcastController {
   }))
   uploadImages(@UploadedFiles() files?: Express.Multer.File[]) {
     if (!files?.length) throw new BadRequestException('Vui lòng chọn ít nhất một ảnh');
-    const directory = join(process.cwd(), 'uploads');
-    mkdirSync(directory, { recursive: true });
-    return files.map((file, index) => {
+    const tooLarge = files.find((file) => file.size > 10 * 1024 * 1024);
+    if (tooLarge) throw new BadRequestException(`“${tooLarge.originalname?.normalize('NFC') || 'Ảnh'}” lớn hơn 10MB — hãy nén ảnh rồi tải lại`);
+    // Kiểm tra toàn bộ ảnh trước khi ghi đĩa: một tệp hỏng thì báo lỗi luôn, không để
+    // lại những ảnh hợp lệ khác trong thư mục uploads mà không ai dùng tới.
+    const prepared = files.map((file, index) => {
       const mime = resolveImageMime(file.mimetype, file.buffer?.subarray(0, 12));
       if (!mime) {
         const name = file.originalname?.normalize('NFC') || `Tệp ${index + 1}`;
@@ -61,10 +63,21 @@ export class GroupBroadcastController {
           ? `“${name}” là ảnh HEIC/HEIF của iPhone — hãy chuyển sang JPG rồi tải lại`
           : `“${name}” không phải ảnh JPG, PNG, WEBP, GIF hoặc BMP`);
       }
-      const filename = `${randomUUID()}${imageExtension(mime)}`;
-      writeFileSync(join(directory, filename), file.buffer);
-      return { url: `/uploads/${filename}`, name: displayImageName(file.originalname, index, mime), size: file.size };
+      return { file, mime, index };
     });
+    const directory = join(process.cwd(), 'uploads');
+    try {
+      mkdirSync(directory, { recursive: true });
+      return prepared.map(({ file, mime, index }) => {
+        const filename = `${randomUUID()}${imageExtension(mime)}`;
+        writeFileSync(join(directory, filename), file.buffer);
+        return { url: `/uploads/${filename}`, name: displayImageName(file.originalname, index, mime), size: file.size };
+      });
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      // Đầy đĩa / không có quyền ghi: báo lỗi rõ thay vì "Lỗi 500" mơ hồ.
+      throw new InternalServerErrorException(`Không lưu được ảnh trên máy chủ: ${error instanceof Error ? error.message : 'lỗi không xác định'}`);
+    }
   }
 
   @Post('preview')

@@ -48,7 +48,15 @@ export class ConversationsController {
   }))
   uploadAttachment(@UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('Vui lòng chọn tệp hợp lệ');
-    return { url: `/uploads/${file.filename}`, name: file.originalname, mimeType: file.mimetype, size: file.size, type: file.mimetype.startsWith('image/') ? 'IMAGE' : 'FILE' };
+    // Một số trình duyệt/OS gửi tên tệp ở dạng Unicode NFD (dấu tách rời) → hiển thị lỗi font
+    // kiểu "Lớp phủ" bị tách dấu. Chuẩn hoá NFC để tên tiếng Việt hiển thị đúng.
+    return {
+      url: `/uploads/${file.filename}`,
+      name: file.originalname.normalize('NFC'),
+      mimeType: file.mimetype,
+      size: file.size,
+      type: file.mimetype.startsWith('image/') ? 'IMAGE' : 'FILE',
+    };
   }
 
   @Get()

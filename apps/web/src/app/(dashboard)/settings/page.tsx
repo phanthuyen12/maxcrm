@@ -27,6 +27,8 @@ import {
   useUpdateTemplateCategory,
 } from '@/hooks/use-catalog';
 import { initials } from '@/lib/utils';
+import { useAvatarColor } from '@/hooks/use-avatar-color';
+import { AVATAR_COLOR_OPTIONS } from '@/lib/avatar-colors';
 import { BadgeCheck, BellRing, CircleUserRound, KeyRound, Languages, Palette, ShieldCheck, Wallet, UserRound, Crown, SlidersHorizontal, Download } from 'lucide-react';
 
 const ROLE_LABEL: Record<string, string> = {
@@ -147,6 +149,7 @@ function AccountTab() {
             </div>
           </form>
         </Card>
+        <AvatarColorSetting />
         <NotificationSoundSetting />
         {user?.role === 'ADMIN' && <DataBackupSetting />}
       </div>
@@ -184,6 +187,30 @@ function DataBackupSetting() {
     <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
       <div><p className="text-sm font-semibold">Sao lưu dữ liệu MAXCRM</p><p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">Tải bản sao JSON của dữ liệu CRM đã lưu. Hội thoại và dữ liệu đã đồng bộ vẫn sử dụng được khi tài khoản Zalo mất kết nối.</p>{error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}</div>
       <Button type="button" variant="outline" disabled={busy} onClick={() => void downloadBackup()}><Download className="h-4 w-4" />{busy ? 'Đang tạo bản sao…' : 'Tải bản sao dữ liệu'}</Button>
+    </CardContent>
+  </Card>;
+}
+
+function AvatarColorSetting() {
+  const { color, setColor } = useAvatarColor();
+  return <Card>
+    <CardContent className="p-5">
+      <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-foreground"><Palette className="h-5 w-5" /></span><div><p className="text-sm font-semibold">Màu avatar của bạn</p><p className="mt-1 text-xs text-muted-foreground">Đổi màu chữ trên ảnh đại diện ở góc phải thanh trên. Chỉ áp dụng trên trình duyệt này.</p></div></div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {AVATAR_COLOR_OPTIONS.map((option) => <button
+          key={option.value}
+          type="button"
+          title={option.label}
+          aria-label={option.label}
+          aria-pressed={color === option.value}
+          onClick={() => setColor(option.value)}
+          className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${color === option.value ? 'border-primary bg-accent/60 text-primary' : 'bg-background hover:bg-secondary/60'}`}
+        >
+          <span className={`h-4 w-4 rounded-full ${option.swatch}`} />
+          {option.label}
+          {color === option.value && <BadgeCheck className="h-3.5 w-3.5" />}
+        </button>)}
+      </div>
     </CardContent>
   </Card>;
 }

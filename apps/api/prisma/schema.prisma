@@ -172,7 +172,14 @@ model AiBot {
   systemPrompt  String     @db.Text
   rules         Json?
   knowledgeBase String?    @db.Text
+  images        Json?
   temperature   Float      @default(0.4)
+  discoverFirst Boolean    @default(true)
+  discoveryQuestions Json?
+  /// Tự chào + hỏi nhu cầu ngay khi có hội thoại mới (không chờ khách nhắn nội dung).
+  greetFirst    Boolean    @default(true)
+  /// Mẫu câu chào mở đầu; để trống thì dùng câu mặc định của hệ thống.
+  greeting      String?    @db.Text
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
@@ -412,6 +419,7 @@ model Conversation {
   zaloOAId      String
   assignedToId  String?
   isPinned      Boolean            @default(false)
+  aiEnabled     Boolean            @default(true)
   status        ConversationStatus @default(UNREAD)
   lastMessageAt DateTime           @default(now())
   createdAt     DateTime           @default(now())

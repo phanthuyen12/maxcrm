@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { MessageCircle, Paperclip, Send, Loader2, X, ArrowLeft, UserRound } from 'lucide-react';
+import { Bot, MessageCircle, Paperclip, Send, Loader2, X, ArrowLeft, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { StateView } from '@/components/state/state-view';
 import { MessageBubble } from './message-bubble';
 import { TemplatePicker } from './template-picker';
@@ -43,10 +44,40 @@ export function ChatPanel({ conversationId, onBack, onShowCustomer, customerOpen
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const scrollRef = React.useRef<HTMLDivElement>(null);
+  const stickToBottomRef = React.useRef(true);
+  const lastMessageKeyRef = React.useRef<string | null>(null);
 
+  const scrollToBottom = React.useCallback((behavior: ScrollBehavior) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+  }, []);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
+
+  // Chỉ tự cuộn xuống khi có tin nhắn mới (không cuộn lại mỗi lần refetch) và khi người dùng đang ở cuối khung chat.
   React.useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages]);
+    const list = messages ?? [];
+    const last = list[list.length - 1];
+    const lastKey = last ? `${last.id}:${last.sentAt}:${list.length}` : null;
+    if (lastKey === lastMessageKeyRef.current) return;
+    const isFirstLoad = lastMessageKeyRef.current === null;
+    lastMessageKeyRef.current = lastKey;
+    if (!lastKey) return;
+    if (!isFirstLoad && !stickToBottomRef.current) return;
+    const frame = requestAnimationFrame(() => scrollToBottom(isFirstLoad ? 'auto' : 'smooth'));
+    return () => cancelAnimationFrame(frame);
+  }, [messages, scrollToBottom]);
+
+  // Cuộn xuống cuối khi mở hội thoại khác (kể cả khi danh sách tin đã có trong cache).
+  React.useEffect(() => {
+    stickToBottomRef.current = true;
+    lastMessageKeyRef.current = null;
+  }, [conversationId]);
 
   React.useEffect(() => {
     const input = inputRef.current;
@@ -85,8 +116,10 @@ export function ChatPanel({ conversationId, onBack, onShowCustomer, customerOpen
         uploaded = await api.post('/conversations/attachments', form);
       }
       await sendMessage.mutateAsync({ content: trimmed || uploaded?.name || '', type: uploaded?.type, attachmentUrl: uploaded?.url });
+      stickToBottomRef.current = true;
       setContent('');
       setAttachment(null);
+      requestAnimationFrame(() => scrollToBottom('smooth'));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Gửi tin nhắn thất bại, vui lòng thử lại');
     }
@@ -110,6 +143,24 @@ export function ChatPanel({ conversationId, onBack, onShowCustomer, customerOpen
           </div>
         ) : null}
         <div className="flex items-center gap-2">
+          <div
+            className="flex items-center gap-1.5 rounded-md border px-2 py-1"
+            title="Bật/tắt trợ lý AI trả lời tự động trong đoạn chat này"
+          >
+            <Bot className={`h-4 w-4 ${conversation?.aiEnabled ? 'text-emerald-600' : 'text-muted-foreground'}`} />
+            <span className="hidden text-xs text-muted-foreground sm:inline">AI</span>
+            <Switch
+              checked={conversation?.aiEnabled ?? false}
+              disabled={!conversation || updateConversation.isPending}
+              onCheckedChange={(checked) => {
+                updateConversation.mutate({ aiEnabled: checked }, {
+                  onSuccess: () => toast.success(checked ? 'Đã bật AI cho đoạn chat này' : 'Đã tắt AI — bot sẽ không tự trả lời đoạn chat này'),
+                  onError: (error) => toast.error(error instanceof Error ? error.message : 'Không đổi được trạng thái AI'),
+                });
+              }}
+              aria-label="Bật/tắt AI cho đoạn chat này"
+            />
+          </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 max-w-[128px] whitespace-nowrap px-2 text-xs">
@@ -129,7 +180,7 @@ export function ChatPanel({ conversationId, onBack, onShowCustomer, customerOpen
         </div>
       </div>
 
-      <div ref={scrollRef} className="scrollbar-thin min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#F6F8FA] px-4 py-4 sm:px-6">
+      <div ref={scrollRef} onScroll={handleScroll} className="scrollbar-thin min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] bg-[#F6F8FA] px-4 py-4 sm:px-6">
         <StateView
           isLoading={isLoading}
           isError={isError}

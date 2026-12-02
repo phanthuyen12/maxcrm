@@ -188,9 +188,20 @@ export class ConversationsService {
   }
 
   /** Gửi tin nhắn tự động từ trợ lý AI — không qua kiểm tra quyền nhân viên vì người gửi là hệ thống. */
-  async sendBotMessage(conversationId: string, content: string) {
+  async sendBotMessage(
+    conversationId: string,
+    content: string,
+    attachment?: { type?: 'IMAGE' | 'FILE'; attachmentUrl: string },
+  ) {
     const message = await this.prisma.message.create({
-      data: { conversationId, direction: 'OUT', type: 'TEXT', content, status: 'SENDING' },
+      data: {
+        conversationId,
+        direction: 'OUT',
+        type: attachment?.attachmentUrl ? (attachment.type ?? 'FILE') : 'TEXT',
+        content,
+        ...(attachment?.attachmentUrl ? { attachmentUrl: attachment.attachmentUrl } : {}),
+        status: 'SENDING',
+      },
       include: { sender: { select: { id: true, name: true, avatar: true } } },
     });
 

@@ -58,11 +58,17 @@ export type BroadcastPayload = {
 
 const KEY = ['group-broadcasts'];
 
+/**
+ * Danh sách lịch gửi. Không đặt `refetchInterval`: mỗi 20 giây tải lại toàn bộ danh sách
+ * (kèm kết quả từng nhóm của 5 lượt gửi gần nhất) làm trang giật và nút "Làm mới" quay
+ * mãi; chỉ tải lại khi người dùng bấm hoặc sau khi thao tác. Mốc gửi kế tiếp được tính
+ * lại trên máy nên vẫn đúng dù lịch chạy ở nền.
+ */
 export function useGroupBroadcasts() {
   return useQuery<GroupBroadcast[]>({
     queryKey: KEY,
-    queryFn: () => api.get<GroupBroadcast[]>('/group-broadcasts'),
-    refetchInterval: 20000,
+    queryFn: () => api.get<GroupBroadcast[]>('/group-broadcasts', api.slow(30000)),
+    staleTime: 15_000,
   });
 }
 
@@ -82,8 +88,8 @@ export function useUploadBroadcastImages() {
   return useMutation({
     mutationFn: (files: File[]) => {
       const form = new FormData();
-      for (const file of files) form.append('files', file);
-      return api.post<Array<BroadcastImage & { size: number }>>('/group-broadcasts/images', form, api.slow(120000));
+      for (const file of files) form.append('files', file, file.name);
+      return api.post<Array<BroadcastImage & { size: number }>>('/group-broadcasts/images', form, api.slow(180000));
     },
   });
 }
@@ -111,7 +117,7 @@ export function useBroadcastAction() {
 export function useDeleteGroupBroadcast() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/group-broadcasts/${id}`),
+    mutationFn: (id: string) => api.delete(`/group-broadcasts/${id}`, api.slow(30000)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
 }

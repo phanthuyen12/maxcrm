@@ -122,7 +122,9 @@ export function RichTextEditor({
           document.execCommand('insertHTML', false, html.replace(/<(img|table|thead|tbody|tr|td|th)\b[^>]*>/gi, ''));
           emit();
         }}
-        className="scrollbar-thin zalo-editor max-h-72 min-h-36 overflow-y-auto px-3.5 py-3 text-sm leading-6 outline-none [&_blockquote]:border-l-2 [&_blockquote]:border-primary/40 [&_blockquote]:pl-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+        // `field-sizing: content` (trình duyệt hỗ trợ) để ô cao dần theo nội dung, tới
+        // `max-h-72` thì tự cuộn; trình duyệt cũ vẫn dùng `min-h-36`.
+        className="scrollbar-thin zalo-editor max-h-72 min-h-36 overflow-y-auto px-3.5 py-3 text-sm leading-6 outline-none [field-sizing:content] [&_blockquote]:border-l-2 [&_blockquote]:border-primary/40 [&_blockquote]:pl-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
       />
     </div>
   );

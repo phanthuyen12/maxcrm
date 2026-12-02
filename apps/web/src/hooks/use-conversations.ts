@@ -82,7 +82,7 @@ export function useSendMessage(conversationId: string) {
 export function useUpdateConversation(conversationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { status?: string; assignedToId?: string }) =>
+    mutationFn: (payload: { status?: string; assignedToId?: string; aiEnabled?: boolean }) =>
       api.patch<Conversation>(`/conversations/${conversationId}`, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });

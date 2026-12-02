@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { AiBotChannel, AiBotConfig, AiBotDocument, AiBotRule, AiProvider, OpenRouterModel } from '@/lib/types';
+import { AiBotChannel, AiBotConfig, AiBotDocument, AiBotImage, AiBotRule, AiProvider, OpenRouterModel } from '@/lib/types';
 
 export interface AiBotDraft {
   name?: string;
@@ -12,6 +12,7 @@ export interface AiBotDraft {
   model: string;
   systemPrompt: string;
   rules?: AiBotRule[];
+  images?: AiBotImage[];
   knowledgeBase?: string;
   temperature?: number;
 }
@@ -65,7 +66,7 @@ export interface TestChatTurn {
 export function useTestAiBot() {
   return useMutation({
     mutationFn: (draft: AiBotDraft & { message: string; botId?: string; history?: TestChatTurn[] }) =>
-      api.post<{ reply: string }>('/ai-bot/test', draft),
+      api.post<{ reply: string; imageIndex?: number }>('/ai-bot/test', draft),
   });
 }
 
@@ -73,6 +74,17 @@ export function useAiBotDocuments(botId: string) {
   return useQuery<AiBotDocument[]>({
     queryKey: ['ai-bot', 'documents', botId],
     queryFn: () => api.get<AiBotDocument[]>(`/ai-bot/bots/${botId}/documents`),
+  });
+}
+
+/** Upload ảnh vào thư viện ảnh AI được gửi (trả URL /uploads/... để lưu vào cấu hình bot). */
+export function useUploadAiBotImage() {
+  return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      return api.post<{ url: string; name: string; type: 'IMAGE' }>('/ai-bot/images', form);
+    },
   });
 }
 

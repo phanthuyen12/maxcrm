@@ -98,6 +98,8 @@ export interface Conversation {
   status: ConversationStatus;
   lastMessageAt: string;
   isPinned: boolean;
+  /** Trợ lý AI có trả lời tự động trong hội thoại này không (mặc định true). */
+  aiEnabled: boolean;
   isGroup: boolean;
   personalAccountId?: string | null;
   personalGroupId?: string | null;
@@ -206,6 +208,12 @@ export interface AiBotRule {
   content: string;
 }
 
+/** Ảnh AI được phép gửi cho khách: URL ảnh công khai hoặc /uploads/... của hệ thống. */
+export interface AiBotImage {
+  url: string;
+  caption: string;
+}
+
 export interface AiBotConfig {
   id: string;
   zaloOAId: string;
@@ -216,8 +224,13 @@ export interface AiBotConfig {
   model: string;
   systemPrompt: string;
   rules: AiBotRule[] | null;
+  images: AiBotImage[] | null;
   knowledgeBase: string | null;
   temperature: number;
+  discoverFirst: boolean;
+  discoveryQuestions: string[] | null;
+  greetFirst: boolean;
+  greeting: string | null;
   documentCount: number;
 }
 

@@ -35,6 +35,24 @@ export class SocialChannelsService {
     return { ...safe, webhookSecret, webhookUrl: `${process.env.PUBLIC_API_URL ?? 'http://localhost:4000'}/api/webhooks/${input.provider.toLowerCase()}/${row.id}` };
   }
 
+  /**
+   * Tải ảnh/tệp khách gửi qua Telegram để hiển thị trong Inbox. Inbox lưu file_id
+   * (không lưu link Telegram vì link có token bot, để lộ trong HTML). Endpoint này
+   * gọi getFile rồi stream lại nội dung; file_id không đủ để truy cập bot nên rủi ro thấp.
+   */
+  async getTelegramFile(id: string, fileId: string) {
+    const channel = await this.findChannel(id, 'TELEGRAM');
+    if (!channel.accessToken) throw new NotFoundException('Kênh Telegram chưa có access token');
+    if (!/^[\w-]{1,256}$/.test(fileId)) throw new BadRequestException('file_id không hợp lệ');
+    const metaResponse = await fetch(`https://api.telegram.org/bot${channel.accessToken}/getFile?file_id=${encodeURIComponent(fileId)}`);
+    const meta: any = await metaResponse.json();
+    if (!metaResponse.ok || !meta.ok || !meta.result?.file_path) throw new NotFoundException('Không tải được tệp từ Telegram');
+    const fileResponse = await fetch(`https://api.telegram.org/file/bot${channel.accessToken}/${meta.result.file_path}`);
+    if (!fileResponse.ok) throw new NotFoundException('Không tải được tệp từ Telegram');
+    const contentType = fileResponse.headers.get('content-type') ?? 'application/octet-stream';
+    return { buffer: Buffer.from(await fileResponse.arrayBuffer()), contentType };
+  }
+
   async remove(id: string) {
     const channel = await this.prisma.zaloOA.findUnique({ where: { id } });
     if (!channel || channel.provider === 'ZALO') throw new NotFoundException('Không tìm thấy kênh');
@@ -54,9 +72,28 @@ export class SocialChannelsService {
     this.verifySecret(channel.webhookSecret, providedSecret);
     const message = update?.message;
     const sender = message?.from;
-    const text = message?.text;
-    if (!sender?.id || !text) return { success: true, ignored: true };
-    return this.webhooks.receiveWebhookEvent(id, { sender: { id: `telegram:${sender.id}` }, message: { text }, customer_name: [sender.first_name, sender.last_name].filter(Boolean).join(' ') || sender.username || `Telegram ${sender.id}` }, { skipSecretCheck: true });
+    if (!sender?.id) return { success: true, ignored: true };
+    // Telegram gửi ảnh/tệp riêng (không caption) trong message.photo / message.document.
+    // Lấy file_id lớn nhất của photo (độ phân giải cao nhất) để hiển thị trong Inbox.
+    const photo = Array.isArray(message?.photo) ? message.photo[message.photo.length - 1] : undefined;
+    const document = message?.document;
+    const attachmentUrl = photo?.file_id
+      ? `/api/telegram-file/${id}/${photo.file_id}`
+      : document?.file_id
+        ? `/api/telegram-file/${id}/${document.file_id}`
+        : undefined;
+    const text: string | undefined = message?.text ?? message?.caption;
+    if (!text && !attachmentUrl) return { success: true, ignored: true };
+    const attachmentType = photo?.file_id ? 'IMAGE' : document?.file_id ? 'FILE' : undefined;
+    return this.webhooks.receiveWebhookEvent(
+      id,
+      {
+        sender: { id: `telegram:${sender.id}` },
+        message: { text, attachmentUrl, type: attachmentType },
+        customer_name: [sender.first_name, sender.last_name].filter(Boolean).join(' ') || sender.username || `Telegram ${sender.id}`,
+      },
+      { skipSecretCheck: true, botOnly: true },
+    );
   }
 
   verifyFacebook(mode: string, token: string, challenge: string) {
@@ -89,7 +126,7 @@ export class SocialChannelsService {
         const senderId = event.sender?.id;
         const text = event.message?.text;
         if (!senderId || !text || event.message?.is_echo) continue;
-        await this.webhooks.receiveWebhookEvent(channel.id, { sender: { id: `facebook:${senderId}` }, message: { text }, customer_name: `Facebook ${senderId}` }, { skipSecretCheck: true });
+        await this.webhooks.receiveWebhookEvent(channel.id, { sender: { id: `facebook:${senderId}` }, message: { text }, customer_name: `Facebook ${senderId}` }, { skipSecretCheck: true, botOnly: true });
         count++;
       }
     }

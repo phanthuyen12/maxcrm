@@ -108,14 +108,14 @@ export default function GroupScannerPage() {
 
   return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <Topbar title="Quét thành viên nhóm Zalo" />
-    <main className="flex-1 overflow-y-auto p-4 md:p-6">
+    <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 md:p-6">
       <div className="mx-auto max-w-6xl space-y-5">
         <section className="rounded-xl border bg-card p-5">
           <div className="mb-4 flex items-center gap-3">
             <div className="rounded-lg bg-primary/10 p-2 text-primary"><ScanSearch className="h-5 w-5" /></div>
             <div><h2 className="font-semibold">Quét member group</h2><p className="text-sm text-muted-foreground">Chọn tài khoản Zalo cá nhân, nhập link mời nhóm để lấy hồ sơ thành viên.</p></div>
           </div>
-          <form onSubmit={joinGroup} className="grid gap-3 md:grid-cols-[1fr_2fr_auto]">
+          <form onSubmit={joinGroup} className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
             <select className="h-10 rounded-md border bg-background px-3 text-sm" value={accountId} onChange={(event) => { setAccountId(event.target.value); setJoinInfo(null); setResult(null); }} disabled={loadingAccounts || scanning} required>
               <option value="">{loadingAccounts ? 'Đang tải tài khoản…' : 'Chọn tài khoản đã kết nối'}</option>
               {connectedAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}

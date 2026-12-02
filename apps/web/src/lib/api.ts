@@ -12,32 +12,31 @@ async function request<T>(
 ): Promise<T> {
   const isFormData = options.body instanceof FormData;
   const total = timeoutOf(options) ?? (isFormData ? 120000 : 20000);
+  // Dấu thời gian để chặn cache: API ghi ngay trên dữ liệu vừa thay đổi, nếu trình duyệt
+  // (hoặc proxy) trả bản cũ thì trang trông như "không cập nhật được / tải mãi".
+  const url = `/api${path}${path.includes('?') ? '&' : '?'}_=${Date.now()}`;
+  const send = () => fetch(url, {
+    ...options,
+    signal: undefined,
+    cache: 'no-store',
+    headers: isFormData
+      ? options.headers
+      : { 'Content-Type': 'application/json', ...options.headers },
+    credentials: 'include',
+  });
   let res: Response;
   const startedAt = Date.now();
   try {
-    res = await withTimeout(fetch(`/api${path}`, {
-      ...options,
-      signal: undefined,
-      headers: isFormData
-        ? options.headers
-        : { 'Content-Type': 'application/json', ...options.headers },
-      credentials: 'include',
-    }), total);
+    res = await withTimeout(send(), total);
     // 502/503 từ Next.js (`Failed to proxy … ECONNREFUSED`) khi API đang khởi động lại
-    // (deploy) — thử lại thay vì báo lỗi cho người dùng.
-    for (const delay of [800, 2000]) {
+    // (deploy) — thử lại thay vì báo lỗi cho người dùng. Tệp tải lên (FormData) là luồng
+    // một chiều: đã đọc xong thì không phát lại được, nên không thử lại.
+    for (const delay of isFormData ? [] : [800, 2000]) {
       if (res.status !== 502 && res.status !== 503 && res.status !== 504) break;
       const remaining = total - (Date.now() - startedAt);
       if (remaining < delay + 1000) break;
       await new Promise((resolve) => setTimeout(resolve, delay));
-      res = await withTimeout(fetch(`/api${path}`, {
-        ...options,
-        signal: undefined,
-        headers: isFormData
-          ? options.headers
-          : { 'Content-Type': 'application/json', ...options.headers },
-        credentials: 'include',
-      }), remaining);
+      res = await withTimeout(send(), remaining);
     }
   } catch (cause) {
     // Mất mạng hoặc quá hạn chờ: nếu để lỗi gốc thì UI chỉ hiện "signal is aborted without reason".

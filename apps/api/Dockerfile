@@ -1,5 +1,9 @@
 FROM node:22-alpine AS base
-RUN corepack enable
+# Prisma detects the OpenSSL version to pick the right engine binary. Without
+# the `openssl` CLI it falls back to OpenSSL 1.1 engines, which cannot load on
+# current Alpine (OpenSSL 3 only) and breaks `prisma migrate deploy`.
+RUN apk add --no-cache openssl \
+ && corepack enable
 WORKDIR /app
 
 FROM base AS build
@@ -23,4 +27,4 @@ COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/prisma ./apps/api/prisma
 WORKDIR /app/apps/api
 EXPOSE 4000
-CMD ["sh", "-c", "../../node_modules/.bin/prisma migrate deploy && node dist/main.js"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/main.js"]

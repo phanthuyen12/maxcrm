@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Headers, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
-import { Request } from 'express';
+import { Body, Controller, Delete, Get, Headers, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -34,6 +34,14 @@ export class SocialChannelsController {
   @Post('webhooks/telegram/:id')
   telegram(@Param('id') id: string, @Headers('x-telegram-bot-api-secret-token') secret: string, @Body() body: any) {
     return this.service.receiveTelegram(id, secret, body);
+  }
+
+  @Get('telegram-file/:id/:fileId')
+  async telegramFile(@Param('id') id: string, @Param('fileId') fileId: string, @Res() res: Response) {
+    const file = await this.service.getTelegramFile(id, fileId);
+    res.setHeader('content-type', file.contentType);
+    res.setHeader('cache-control', 'private, max-age=86400');
+    res.send(file.buffer);
   }
 
   @Get('webhooks/facebook')

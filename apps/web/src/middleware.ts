@@ -14,5 +14,8 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  // Phải loại trừ cả `_next/image`: Route Handler `/_next/image?url=%2Fmaxcrm-logo.png`
+  // được xử lý qua middleware, nên ảnh logo (sidebar, màn hình đăng nhập) bị đá về
+  // /login và hiện thành ảnh vỡ trên các trang dashboard.
+  matcher: ['/((?!api|_next|favicon.ico|maxcrm-logo\\.png).*)'],
 };

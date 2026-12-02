@@ -47,6 +47,15 @@
   border-color: hsl(var(--border));
 }
 
+/* Khung dashboard cao đúng 100% cửa sổ: `html/body` phải có chiều cao xác định thì
+   `h-full` của layout mới bám đúng viewport. Dùng `100%` (không phải `dvh`) để sidebar
+   và vùng cuộn không bị co lại khi thanh địa chỉ/thanh tác vụ làm `dvh` thay đổi — nếu
+   không sẽ hở một dải nền body ở đáy màn hình. */
+html,
+body {
+  height: 100%;
+}
+
 body {
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));

@@ -61,16 +61,13 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const onToggle = (event: Event) => setCollapsed((event as CustomEvent<boolean>).detail);
-    const syncInboxWidth = () => {
-      if (!pathname.startsWith('/inbox')) return;
-      const next = window.innerWidth < 1024;
-      setCollapsed(next);
-      window.dispatchEvent(new CustomEvent('crm:sidebar-state', { detail: next }));
-    };
     window.addEventListener('crm:sidebar', onToggle);
-    syncInboxWidth();
-    window.addEventListener('resize', syncInboxWidth);
-    return () => { window.removeEventListener('crm:sidebar', onToggle); window.removeEventListener('resize', syncInboxWidth); };
+    return () => window.removeEventListener('crm:sidebar', onToggle);
+  }, []);
+  // Quay lại từ trang khác thì trang trong vùng cuộn được đặt lại về đầu, tránh đổi nội
+  // dung trang này nhưng vẫn giữ vị trí cuộn cũ.
+  useEffect(() => {
+    document.querySelector('main')?.scrollTo({ top: 0 });
   }, [pathname]);
   const allowed = (item: (typeof NAV_GROUPS)[number]['items'][number]) => {
     if (currentUser?.role === 'CHAT') return item.href === '/inbox';
@@ -86,7 +83,11 @@ export function Sidebar() {
   };
 
   return (
-    <aside className={`hidden h-full min-w-[68px] shrink-0 flex-col overflow-hidden bg-[#003F35] text-white transition-[width] duration-200 md:!flex ${collapsed ? 'w-[68px]' : 'w-[224px]'}`}>
+    // Cao bằng đúng khung cha (`h-dvh` của layout) thay vì `h-screen` (100vh): trên trình
+    // duyệt có thanh địa chỉ động 100vh ≠ 100dvh, sidebar ngắn hơn khung sẽ để lộ dải nền
+    // body xám ở đáy. Khung ngoài không cuộn; chỉ <nav> bên trong cuộn nên luôn tới được
+    // mục "Cài đặt" khi menu dài hơn màn hình.
+    <aside className={`hidden h-full min-h-0 min-w-[68px] shrink-0 flex-col self-stretch overflow-hidden bg-[#003F35] text-white transition-[width] duration-200 md:!flex ${collapsed ? 'w-[68px]' : 'w-[224px]'}`}>
       <div className={`flex h-[68px] shrink-0 items-center border-b border-white/10 ${collapsed ? 'justify-center px-2' : 'px-5'}`}>
         {collapsed
           ? <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-[#52DDB2]"><Blocks className="h-5 w-5" /></div>

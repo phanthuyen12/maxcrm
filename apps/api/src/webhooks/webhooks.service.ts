@@ -13,7 +13,7 @@ export interface ZaloWebhookPayload {
   event_name?: string;
   sender?: { id: string };
   recipient?: { id: string };
-  message?: { text?: string };
+  message?: { text?: string; attachmentUrl?: string; type?: string };
   timestamp?: string;
   // Field riêng của bộ giả lập (không có trong payload Zalo OA thật), chỉ dùng khi
   // webhook tạo khách hàng mới để đặt tên hiển thị thay vì "Khách Zalo xxxx".
@@ -61,7 +61,7 @@ export class WebhooksService {
   async receiveWebhookEvent(
     zaloOAId: string,
     payload: ZaloWebhookPayload,
-    options: { secret?: string; skipSecretCheck?: boolean } = {},
+    options: { secret?: string; skipSecretCheck?: boolean; botOnly?: boolean } = {},
   ) {
     const oa = await this.prisma.zaloOA.findUnique({ where: { id: zaloOAId } });
     if (!oa) throw new NotFoundException('Không tìm thấy Zalo OA');
@@ -71,9 +71,13 @@ export class WebhooksService {
 
     const zaloUserId = payload.sender?.id;
     const text = payload.message?.text?.trim();
-    if (!zaloUserId || !text) {
-      throw new BadRequestException('Payload webhook thiếu sender.id hoặc message.text');
+    const attachmentUrl = payload.message?.attachmentUrl?.trim();
+    // Tin chỉ có hình/tệp (không caption) vẫn phải vào hội thoại để nhân viên thấy,
+    // chỉ là không có nội dung chữ để AI trả lời.
+    if (!zaloUserId || (!text && !attachmentUrl)) {
+      throw new BadRequestException('Payload webhook thiếu sender.id hoặc nội dung tin nhắn');
     }
+    const messageType: 'TEXT' | 'IMAGE' | 'FILE' = attachmentUrl ? (payload.message?.type === 'IMAGE' ? 'IMAGE' : 'FILE') : 'TEXT';
 
     let customer = await this.prisma.customer.findUnique({ where: { zaloUserId } });
     if (!customer) {
@@ -94,23 +98,39 @@ export class WebhooksService {
     let assignedToId: string | null = null;
     if (!conversation) {
       isNewConversation = true;
-      assignedToId = await this.pickAssignee(zaloOAId);
+      // Kênh bot (Telegram/Facebook) luôn để hội thoại cho AI xử lý: không chia tự động
+      // về nhân viên, vì bot chỉ trả lời khi hội thoại chưa có người phụ trách.
+      assignedToId = options.botOnly ? null : await this.pickAssignee(zaloOAId);
       conversation = await this.prisma.conversation.create({
         data: { customerId: customer.id, zaloOAId, assignedToId, status: 'UNREAD' },
       });
     }
 
-    const message = await this.ingestIncomingMessage(conversation.id, text);
+    const message = await this.ingestIncomingMessage(conversation.id, text ?? '', {
+      type: messageType,
+      attachmentUrl,
+    });
     return { conversation, message, isNewConversation, customer, assignedToId };
   }
 
   /** Logic lõi: tạo Message IN, cập nhật Conversation, phát realtime qua Socket.IO. */
-  async ingestIncomingMessage(conversationId: string, text: string) {
+  async ingestIncomingMessage(
+    conversationId: string,
+    text: string,
+    attachment: { type?: 'TEXT' | 'IMAGE' | 'FILE'; attachmentUrl?: string } = {},
+  ) {
     const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
     if (!conversation) throw new NotFoundException('Không tìm thấy hội thoại');
 
     const message = await this.prisma.message.create({
-      data: { conversationId, direction: 'IN', type: 'TEXT', content: text, status: 'SENT' },
+      data: {
+        conversationId,
+        direction: 'IN',
+        type: attachment.attachmentUrl ? attachment.type ?? 'FILE' : 'TEXT',
+        content: text,
+        ...(attachment.attachmentUrl ? { attachmentUrl: attachment.attachmentUrl } : {}),
+        status: 'SENT',
+      },
     });
 
     const updated = await this.prisma.conversation.update({
